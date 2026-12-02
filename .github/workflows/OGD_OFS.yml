@@ -2,7 +2,8 @@ name: ABN - I14Y Harvester OGD Office Fédéral de Statistique catalogue
 
 on:
   schedule:
-    - cron: "0 0 * * 1-5" # Runs everyday at midnight
+    - cron: "35 8 * * 1-5"
+      timezone: "Europe/Zurich"
   workflow_dispatch:
     inputs:
       update_all:
