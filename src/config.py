@@ -27,5 +27,5 @@ PROXIES = {"http": "http://proxy-bvcol.admin.ch:8080", "https": "http://proxy-bv
 
 MAX_WORKERS = 1
 
-# Useful when e.g. we have to change the parsing of the description
-UPDATE_ALL = os.environ.get("UPDATE_ALL", "false") == "true"
+# Reimport existing datasets from the source with PUT, without creation or deletion.
+UPDATE_ALL = os.environ.get("UPDATE_ALL", "false").lower() == "true"

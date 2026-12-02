@@ -3,7 +3,12 @@ name: ABN - I14Y Harvester OGD Office Fédéral de Statistique catalogue
 on:
   schedule:
     - cron: "0 0 * * 1-5" # Runs everyday at midnight
-  workflow_dispatch: # Allows manual triggering
+  workflow_dispatch:
+    inputs:
+      update_all:
+        description: "Reimport existing datasets with PUT (no creation or deletion)"
+        type: boolean
+        default: false
 
 jobs:
   harvest-data:
@@ -29,6 +34,7 @@ jobs:
           API_BASE_URL: "https://api-a.i14y.admin.ch/api/partner/v1"
           IMPORT_STRUCTURES: "True"
           EU_THEMES: "true"
+          UPDATE_ALL: ${{ inputs.update_all || false }}
         run: python src/harvester.py
 
       - name: Upload log
@@ -38,6 +44,7 @@ jobs:
           path: harvest_log.txt
 
       - name: Upload structure log
+        if: ${{ !inputs.update_all }}
         uses: actions/upload-artifact@v4
         with:
           name: structure_import_log

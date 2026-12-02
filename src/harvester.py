@@ -218,7 +218,7 @@ class HarvesterOFS(CommonI14YAPI):
         }
 
         action = "created"
-        if identifier and previous_ids and identifier in previous_ids.keys() and not UPDATE_ALL:
+        if identifier and previous_ids and identifier in previous_ids.keys():
             dataset_id = previous_ids[identifier]
             url = f"{self.api_base_url}/datasets/{dataset_id}"
             response = self.session.put(url, json=payload, headers=headers)
@@ -248,7 +248,7 @@ class HarvesterOFS(CommonI14YAPI):
         except (ValueError, TypeError):
             return None
 
-    def _process_one_dataset(self, dataset, all_existing_map, yesterday):
+    def _process_one_dataset(self, dataset, all_existing_map, yesterday, reimport_existing=False):
         identifier = dataset["identifiers"][0]
 
         print(f"\nProcessing dataset: {identifier}")
@@ -259,7 +259,7 @@ class HarvesterOFS(CommonI14YAPI):
         created_date = self.parse_date(dataset.get("issued", dataset.get("modified")))
 
         is_new_dataset = identifier not in all_existing_map.keys()
-        is_updated_dataset = UPDATE_ALL or modified_date and modified_date > yesterday
+        is_updated_dataset = reimport_existing or modified_date and modified_date > yesterday
 
         existing_dataset_id = all_existing_map[identifier] if identifier in all_existing_map.keys() else None
 
@@ -267,9 +267,7 @@ class HarvesterOFS(CommonI14YAPI):
             return {"status": "unchanged", "identifier": identifier, "dataset_id": existing_dataset_id}
 
         elif is_new_dataset or is_updated_dataset:
-            if UPDATE_ALL and existing_dataset_id:
-                self._delete_one_dataset(identifier,existing_dataset_id)
-            action = "created" if is_new_dataset or (UPDATE_ALL and existing_dataset_id) else "updated"
+            action = "created" if is_new_dataset else "updated"
             print(f"{action.capitalize()} dataset detected: {identifier}")
 
             payload = self.create_dataset_payload(dataset)
@@ -320,7 +318,7 @@ class HarvesterOFS(CommonI14YAPI):
 
         return {"status": "deleted", "identifier": identifier, "dataset_id": dataset_id}
 
-    def harvest(self):
+    def harvest(self, reimport_existing=UPDATE_ALL):
         utc_plus_1 = datetime.timezone(datetime.timedelta(hours=1))
         now_utc_plus_1 = datetime.datetime.now(utc_plus_1)
         yesterday = now_utc_plus_1 - datetime.timedelta(days=1)
@@ -339,6 +337,13 @@ class HarvesterOFS(CommonI14YAPI):
         all_existing_datasets = self.get_all_existing_datasets(self.organization)
         all_existing_datasets_identifier_id_map = self.get_all_identifier_id_map(all_existing_datasets)
 
+        if reimport_existing:
+            datasets = [
+                dataset for dataset in datasets
+                if dataset["identifiers"][0] in all_existing_datasets_identifier_id_map
+            ]
+            print(f"Reimporting {len(datasets)} existing datasets; creation and deletion are disabled.")
+
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             futures = {
                 executor.submit(
@@ -346,6 +351,7 @@ class HarvesterOFS(CommonI14YAPI):
                     dataset,
                     all_existing_datasets_identifier_id_map,
                     yesterday,
+                    reimport_existing,
                 ): dataset["identifiers"][0]
                 for dataset in datasets
             }
@@ -366,7 +372,8 @@ class HarvesterOFS(CommonI14YAPI):
                 if status in dataset_status_identifier_id_map and dataset_id:
                     dataset_status_identifier_id_map[status][identifier] = dataset_id
 
-        datasets_to_delete = set(all_existing_datasets_identifier_id_map.keys()) - current_source_identifiers
+        datasets_to_delete = (set() if reimport_existing else
+                              set(all_existing_datasets_identifier_id_map.keys()) - current_source_identifiers)
 
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             delete_futures = {
@@ -425,5 +432,5 @@ if __name__ == "__main__":
     harvester.harvest()
 
     import_structures = os.environ.get("IMPORT_STRUCTURES", "False") == "True"
-    if import_structures:
+    if import_structures and not UPDATE_ALL:
         StructureImporter.execute(api_params)

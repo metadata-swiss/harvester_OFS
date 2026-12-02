@@ -59,6 +59,21 @@ prov.qualifiedAttribution and prov.qualifiedRelation are not supported automatic
 | __dcat:byteSize__ | optional |
 ## Process Overview
 
+### Reimport existing datasets
+
+Run the ABN or PROD workflow manually and enable **update_all** to fetch the
+current source data and PUT each dataset that already exists in I14Y, regardless
+of its modification date. This refreshes the complete dataset payload, including
+themes, using the selected environment's mapping. Datasets missing from either
+the source or I14Y are left alone; no datasets are created or deleted and
+structures are not imported in this mode. A failed PUT stops the run; earlier
+updates are not rolled back. Review the harvest log and datasets artifact for the
+results. Scheduled runs and manual runs without this option use normal harvesting.
+
+For a local run, set `UPDATE_ALL=true` along with the usual API credentials and
+environment variables before running `python src/harvester.py`. Unlike the
+previous OFS `UPDATE_ALL` behavior, this mode does not delete and recreate datasets.
+
 In detail, the process works as follows:
 
 ### 1. Authentication Process
